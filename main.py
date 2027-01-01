@@ -448,12 +448,9 @@ class CreativePromptRequest(BaseModel):
 @app.post("/v1/enhance-creative-prompt")
 async def enhance_creative_prompt(body: CreativePromptRequest):
     media_type = body.media_type.strip().lower()
-    if media_type not in ("image", "video"):
-        raise HTTPException(status_code=400, detail="media_type must be image or video.")
-    if media_type == "image":
-        instructions = "حوّل وصف المستخدم إلى مطالبة احترافية لتوليد صورة. حافظ على الفكرة الأصلية. حسّن وصف الموضوع والتكوين والمنظور والإضاءة والألوان والخامات والتفاصيل والأسلوب الفني وجودة الصورة. اجعل التعليمات محددة ومتناسقة وتجنب الحشو. لا تضف نصوصاً مكتوبة داخل الصورة إلا إذا طلبها المستخدم. أخرج المطالبة النهائية فقط."
-    else:
-        instructions = "حوّل وصف المستخدم إلى مطالبة احترافية لتوليد فيديو. حافظ على الفكرة الأصلية. وضّح الموضوع والمكان والحركة المرئية وتسلسل الحدث عبر الزمن وحركة الكاميرا والتكوين والإضاءة والأسلوب والاستمرارية البصرية. اجعل الحركة قابلة للتنفيذ ومتماسكة. لا تضف حواراً أو موسيقى أو مؤثرات صوتية إلا إذا طلبها المستخدم. أخرج المطالبة النهائية فقط."
+    if media_type != "image":
+        raise HTTPException(status_code=400, detail="Only image prompt enhancement is available.")
+    instructions = "حوّل وصف المستخدم إلى مطالبة احترافية لتوليد صورة. حافظ على الفكرة الأصلية. حسّن وصف الموضوع والتكوين والمنظور والإضاءة والألوان والخامات والتفاصيل والأسلوب الفني وجودة الصورة. اجعل التعليمات محددة ومتناسقة وتجنب الحشو. لا تضف نصوصاً مكتوبة داخل الصورة إلا إذا طلبها المستخدم. أخرج المطالبة النهائية فقط."
     answer = await ask_model([
         {"role": "system", "content": instructions},
         {"role": "user", "content": f"الوسيط: {media_type}\\nالأسلوب المطلوب: {body.style or 'استنتج الأنسب من الوصف'}\\nوصف المستخدم:\\n{body.prompt}"}
@@ -463,7 +460,3 @@ async def enhance_creative_prompt(body: CreativePromptRequest):
 
 from image_api import router as image_router
 app.include_router(image_router)
-
-
-from video_api import router as video_router
-app.include_router(video_router)
