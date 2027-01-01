@@ -45,6 +45,15 @@ async def run_image_interaction(prompt: str, image_base64: str = "", mime_type: 
             response.raise_for_status()
             data = response.json()
     except httpx.HTTPStatusError as exc:
+        if exc.response.status_code == 429:
+            try:
+                provider_error = exc.response.json()
+                provider_message = str(provider_error.get("error", {}).get("message", ""))
+            except (ValueError, AttributeError):
+                provider_message = ""
+            if "Free Tier" in provider_message or "limit: 0" in provider_message:
+                raise HTTPException(status_code=429, detail="التوليد غير متاح حالياً ضمن حصة Gemini المجانية لهذا النموذج (الحصة المتاحة صفر). لم يتم إنشاء الصورة. يلزم تفعيل حصة مدفوعة لدى المزوّد أو ربط خدمة توليد أخرى قبل المحاولة مجدداً.")
+            raise HTTPException(status_code=429, detail="وصل مزوّد الصور إلى حدّ الطلبات مؤقتاً. انتظر تجدد الحصة أو تحقق من حدود الاستخدام لدى المزوّد.")
         raise HTTPException(status_code=502, detail=f"Image provider error ({exc.response.status_code}): {exc.response.text[:1200]}")
     except (httpx.HTTPError, ValueError) as exc:
         raise HTTPException(status_code=502, detail=f"Could not complete image request: {str(exc)}")
