@@ -45,6 +45,19 @@ class ImageRequest(BaseModel):
     image_base64: str = Field(min_length=20)
     mime_type: str = "image/jpeg"
 
+class StudyPlanRequest(BaseModel):
+    goal: str = Field(min_length=3, max_length=5000)
+    available_minutes_per_day: int = Field(default=60, ge=5, le=600)
+    duration_weeks: int = Field(default=4, ge=1, le=52)
+    current_level: str = "غير محدد"
+    subjects: Optional[List[str]] = None
+
+class LearningAssetRequest(BaseModel):
+    topic: str = Field(min_length=2, max_length=5000)
+    subject: Optional[str] = None
+    level: Optional[str] = "عام"
+    count: int = Field(default=8, ge=2, le=30)
+
 async def ask_model(messages: list, temperature: float = 0.4, json_mode: bool = False):
     if not AI_API_KEY:
         raise HTTPException(status_code=503, detail="AI engine is not configured. Add AI_API_KEY in the hosting environment.")
@@ -152,6 +165,50 @@ async def solve_image(body: ImageRequest):
     ]
     return {"solution": await ask_model(messages)}
 
+@app.post("/v1/mind-map")
+async def create_mind_map(body: TextRequest):
+    prompt = (
+        f"أنشئ خريطة ذهنية تعليمية عن: {body.text}. المجال: {body.subject or 'عام'}؛ المستوى: {body.level or 'عام'}. "
+        "أخرج JSON صالحاً فقط بالشكل "
+        '{"title":"...","central_idea":"...","branches":[{"name":"...","subbranches":["..."],"example":"..."}],"connections":["..."],"review_questions":["..."]}. '
+        "اجعل الفروع هرمية ومترابطة، ولا تضف حقائق غير موثوقة."
+    )
+    result = await ask_model([
+        {"role": "system", "content": GENERAL_TUTOR_PROMPT + "\nأنت خبير في تنظيم المعرفة والخرائط الذهنية."},
+        {"role": "user", "content": prompt}
+    ], json_mode=True)
+    return {"mind_map": result}
+
+@app.post("/v1/flashcards")
+async def create_flashcards(body: LearningAssetRequest):
+    prompt = (
+        f"أنشئ {body.count} بطاقة مراجعة عن {body.topic} في مجال {body.subject or 'عام'}، "
+        f"بمستوى {body.level or 'عام'}. أخرج JSON صالحاً فقط بالشكل "
+        '{"title":"...","cards":[{"front":"سؤال أو مصطلح","back":"إجابة دقيقة وموجزة","hint":"تلميح اختياري"}]}. '
+        "نوّع البطاقات بين التعريف والفهم والتطبيق، واجعل كل بطاقة تختبر فكرة واحدة."
+    )
+    result = await ask_model([
+        {"role": "system", "content": GENERAL_TUTOR_PROMPT + "\nأنت مصمم بطاقات استرجاع نشط فعالة."},
+        {"role": "user", "content": prompt}
+    ], json_mode=True)
+    return {"flashcards": result}
+
+@app.post("/v1/study-plan")
+async def create_study_plan(body: StudyPlanRequest):
+    subjects = "، ".join(body.subjects or []) or "المجالات التي يحددها المتعلم"
+    prompt = (
+        f"صمم خطة تعلم واقعية للهدف التالي: {body.goal}. المجالات: {subjects}. "
+        f"المستوى الحالي: {body.current_level}. الوقت اليومي المتاح: {body.available_minutes_per_day} دقيقة. "
+        f"مدة الخطة: {body.duration_weeks} أسبوعاً. "
+        "قسّم الخطة إلى مراحل أسبوعية وجلسات يومية، ووازن بين الفهم والاسترجاع النشط والتطبيق والمراجعة المتباعدة. "
+        "أضف نقاط قياس للتقدم وخطة بديلة عند التأخر. لا تفترض أن المتعلم يستطيع الدراسة أكثر من الوقت المحدد."
+    )
+    answer = await ask_model([
+        {"role": "system", "content": GENERAL_TUTOR_PROMPT + "\nأنت مخطط تعلم وتدريب معرفي، وصمم خططاً قابلة للتنفيذ."},
+        {"role": "user", "content": prompt}
+    ])
+    return {"study_plan": answer}
+
 @app.get("/v1/capabilities")
 async def capabilities():
     return {
@@ -160,6 +217,9 @@ async def capabilities():
         "lecture_analysis": True,
         "quiz_generation": True,
         "image_question_solving": True,
+        "mind_map_generation": True,
+        "flashcard_generation": True,
+        "study_plan_generation": True,
         "voice": "client-side speech support; audio streaming endpoint not yet configured",
         "memory": "client-side in the current web interface"
     }
