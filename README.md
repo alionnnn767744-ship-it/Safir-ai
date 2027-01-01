@@ -11,6 +11,9 @@ Arabic educational AI backend built with FastAPI and an OpenAI-compatible provid
 - `POST /v1/analyze-lecture` – lecture analysis
 - `POST /v1/quiz` – quiz generation
 - `POST /v1/solve-image` – image question solving
+- `POST /v1/mind-map` – structured mind-map generation
+- `POST /v1/flashcards` – active-recall flashcards
+- `POST /v1/study-plan` – personalized study-plan generation
 
 ## Deploy on Render
 
@@ -31,4 +34,4 @@ Set these environment variables in the hosting dashboard:
 - Before public use, add user authentication, request quotas/rate limits, strict CORS origins, logging controls, and abuse protection.
 - Do not send private or sensitive student data to third-party AI services.
 - Voice currently depends on browser/client speech features; real-time server voice is not implemented.
-- User history and learning progress are not yet stored in a server database.
+- User history and learning progress are not yet stored in a server database; generated plans and cards are returned to the client and require frontend integration/persistence.
