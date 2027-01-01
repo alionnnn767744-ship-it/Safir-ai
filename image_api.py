@@ -101,6 +101,8 @@ async def run_cloudflare_image(prompt: str, image_base64: str = "", mime_type: s
 
 
 async def run_image_interaction(prompt: str, image_base64: str = "", mime_type: str = "", size: str = "2K", aspect_ratio: str = "1:1"):
+    if CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN:
+        return await run_cloudflare_image(prompt, image_base64, mime_type, size, aspect_ratio)
     require_image_key()
     if size not in ("1K", "2K", "4K"):
         raise HTTPException(status_code=400, detail="Image size must be 1K, 2K or 4K.")
