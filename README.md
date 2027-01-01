@@ -39,4 +39,4 @@ Set these environment variables in the hosting dashboard:
 - Do not send private or sensitive student data to third-party AI services.
 - Voice currently depends on browser/client speech features; real-time server voice is not implemented.
 - Persistent learner progress and study sessions are available through the learner API; the frontend must send the same learner UUID to use personalized progress.
-- Image generation and editing require a compatible image provider and separate server-side credentials. Video generation uses Google Cloud Vertex AI and requires a project with the relevant API and permissions, plus service-account credentials. These services can incur usage charges; configure budget controls before enabling them.
+- Image generation and editing use the configured Gemini API key through the Interactions API. Video generation uses Gemini Omni Flash through the same API key; the Google AI project must have access to the video model and may require a paid tier. Image and video generations can incur usage charges; configure budget controls and verify model availability before enabling high-volume use.
