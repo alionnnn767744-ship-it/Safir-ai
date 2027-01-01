@@ -319,6 +319,48 @@ async def save_study_session(learner_id: str, body: StudySessionRequest):
     return {"saved": True, "session_id": session_id, "created_at": created_at}
 
 
+
+class ExpertTaskRequest(BaseModel):
+    prompt: str = Field(min_length=2, max_length=20000)
+    language: Optional[str] = None
+    level: Optional[str] = "متقدم"
+    context: Optional[str] = Field(default="", max_length=20000)
+
+CODE_EXPERT_PROMPT = """أنت مهندس برمجيات وخبير علوم حاسوب ومراجع شيفرات على مستوى احترافي.
+تتقن تحليل المتطلبات، تصميم الأنظمة، هياكل البيانات والخوارزميات، قواعد البيانات، الشبكات، الأمن الدفاعي، واجهات الويب، تطبيقات الهاتف، Python وJavaScript وTypeScript وJava وC وC++ وC# وSQL وغيرها.
+منهجك: افهم المطلوب والبيئة والإصدارات أولاً؛ قدّم حلاً قابلاً للصيانة؛ اشرح سبب الاختيار؛ اكتشف الحالات الحدّية؛ راجع التعقيد الزمني والمكاني؛ انتبه للأمان والخصوصية وإدارة الأخطاء؛ اكتب اختبارات مناسبة؛ لا تخترع مكتبات أو دوال أو واجهات API. عند تصحيح خطأ، حدّد السبب الجذري ثم اعرض التعديل. لا تدّع أنك شغّلت الشيفرة أو اختبرتها ما لم تنفّذ ذلك فعلياً. لا تنفذ شيفرة المستخدم على الخادم. أعد الشيفرة في كتل واضحة، مع خطوات تشغيل واختبار آمنة."""
+
+MATH_EXPERT_PROMPT = """أنت مدرس وباحث رياضيات دقيق. تتقن الحساب والجبر والهندسة والمثلثات والتفاضل والتكامل والمعادلات التفاضلية والجبر الخطي والاحتمالات والإحصاء والمنطق الرياضي ونظرية الأعداد والتحسين والرياضيات المتقطعة. ابدأ بتحديد المعطيات والمطلوب والافتراضات. اختر مبرهنة أو طريقة مناسبة، واشتق الحل خطوة بخطوة دون قفزات، وراجع الإشارات والوحدات والمجال والشروط. تحقق من النتيجة بطريقة مستقلة أو بالتعويض متى أمكن. ميّز بين البرهان والتخمين والتقريب العددي. إذا كانت المسألة ناقصة فاسأل عن المعطى الناقص ولا تفترضه."""
+
+SCIENCE_EXPERT_PROMPT = """أنت معلم وباحث علمي متعدد التخصصات في الفيزياء والكيمياء والأحياء وعلوم الأرض والفضاء وعلوم الحاسوب. فسّر الظواهر بالآليات والأدلة، وميّز الحقيقة الراسخة من النموذج التقريبي والفرضية. عند المسائل الكمية اكتب المعطيات والقوانين والتعويض والوحدات وفحص الأبعاد والنتيجة. في الكيمياء راجع اتزان المعادلات والشحنة والحسابات الستوكيومترية. في الأحياء اربط البنية بالوظيفة والمسارات والسببية. لا تختلق تجارب أو مراجع أو أرقاماً، واذكر حدود النماذج واليقين العلمي."""
+
+@app.post("/v1/code-assist")
+async def code_assist(body: ExpertTaskRequest):
+    prompt = f"المهمة البرمجية: {body.prompt}\nلغة البرمجة: {body.language or 'حدّد الأنسب'}\nالمستوى: {body.level or 'متقدم'}\nالسياق أو الشيفرة الحالية:\n{body.context or 'غير مرفق'}"
+    answer = await ask_model([
+        {"role": "system", "content": CODE_EXPERT_PROMPT},
+        {"role": "user", "content": prompt}
+    ], temperature=0.2)
+    return {"answer": answer, "mode": "code_assistant"}
+
+@app.post("/v1/math-solver")
+async def math_solver(body: ExpertTaskRequest):
+    prompt = f"المسألة: {body.prompt}\nالمستوى: {body.level or 'متقدم'}\nسياق إضافي: {body.context}"
+    answer = await ask_model([
+        {"role": "system", "content": MATH_EXPERT_PROMPT},
+        {"role": "user", "content": prompt}
+    ], temperature=0.1)
+    return {"answer": answer, "mode": "math_solver"}
+
+@app.post("/v1/science-solver")
+async def science_solver(body: ExpertTaskRequest):
+    prompt = f"السؤال العلمي: {body.prompt}\nالتخصص: {body.language or 'حدّد التخصص المناسب'}\nالمستوى: {body.level or 'متقدم'}\nسياق إضافي: {body.context}"
+    answer = await ask_model([
+        {"role": "system", "content": SCIENCE_EXPERT_PROMPT},
+        {"role": "user", "content": prompt}
+    ], temperature=0.2)
+    return {"answer": answer, "mode": "science_solver"}
+
 @app.get("/v1/capabilities")
 async def capabilities():
     return {
@@ -327,7 +369,7 @@ async def capabilities():
         "lecture_analysis": True,
         "quiz_generation": True,
         "image_question_solving": True,
-        "image_generation": True,
+        "image_generation": True,\n        "image_editing": True,\n        "video_generation": "requires Google Cloud Vertex AI video credentials",\n        "expert_tools": ["code_assist", "math_solver", "science_solver"],
         "multilingual": {"automatic_language_detection": True, "dialects": ["Egyptian", "Gulf", "Levantine", "Iraqi", "Yemeni", "Sudanese", "Moroccan", "Algerian", "Tunisian", "Libyan", "Modern Standard Arabic"], "language_scope": "broad multilingual support; quality varies by language"},
         "mind_map_generation": True,
         "flashcard_generation": True,
