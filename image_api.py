@@ -78,7 +78,7 @@ async def run_cloudflare_image(prompt: str, image_base64: str = "", mime_type: s
     headers = {"Authorization": f"Bearer {CLOUDFLARE_API_TOKEN}"}
     try:
         async with httpx.AsyncClient(timeout=240.0) as client:
-            response = await client.post(url, headers=headers, data=data, files=files)
+            response = await client.post(url, headers=headers, files=files)
             response.raise_for_status()
             image_bytes = response.content
             response_type = response.headers.get("content-type", "image/png").split(";")[0]
