@@ -11,6 +11,7 @@ AI_API_KEY = os.getenv("AI_API_KEY", "")
 CLOUDFLARE_ACCOUNT_ID = os.getenv("CLOUDFLARE_ACCOUNT_ID", "")
 CLOUDFLARE_API_TOKEN = os.getenv("CLOUDFLARE_API_TOKEN", "")
 CLOUDFLARE_IMAGE_MODEL = os.getenv("CLOUDFLARE_IMAGE_MODEL", "@cf/black-forest-labs/flux-2-klein-4b")
+CLOUDFLARE_IMAGE_QUALITY_MODEL = os.getenv("CLOUDFLARE_IMAGE_QUALITY_MODEL", "@cf/black-forest-labs/flux-2-dev")
 CLOUDFLARE_IMAGE_URL = "https://api.cloudflare.com/client/v4/accounts/{}/ai/run/{}"
 IMAGE_MODEL = os.getenv("IMAGE_MODEL", "gemini-nano-banana-3")
 INTERACTIONS_URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
@@ -19,11 +20,14 @@ class ImageGenerationRequest(BaseModel):
     prompt: str = Field(min_length=3, max_length=4000)
     size: str = "2K"
     aspect_ratio: str = "1:1"
+    quality: str = "fast"
+    count: int = Field(default=1, ge=1, le=4)
 
 class ImageEditRequest(BaseModel):
     prompt: str = Field(min_length=3, max_length=4000)
     image_base64: str = Field(min_length=100, max_length=20000000)
     mime_type: str = "image/png"
+    quality: str = "fast"
 
 def require_image_key():
     if not AI_API_KEY:
@@ -61,7 +65,7 @@ def prepare_reference_image(image_base64: str, mime_type: str):
         raise HTTPException(status_code=400, detail="تعذر قراءة الصورة المرفوعة. جرّب صورة PNG أو JPEG أو WebP صالحة.")
 
 
-async def run_cloudflare_image(prompt: str, image_base64: str = "", mime_type: str = "", size: str = "2K", aspect_ratio: str = "1:1"):
+async def run_cloudflare_image(prompt: str, image_base64: str = "", mime_type: str = "", size: str = "2K", aspect_ratio: str = "1:1", quality: str = "fast"):
     if not CLOUDFLARE_ACCOUNT_ID or not CLOUDFLARE_API_TOKEN:
         raise HTTPException(status_code=503, detail="لم يتم ربط حساب Cloudflare بعد. أضف CLOUDFLARE_ACCOUNT_ID وCLOUDFLARE_API_TOKEN إلى أسرار الخادم.")
     width, height = cloudflare_dimensions(size, aspect_ratio)
@@ -74,7 +78,8 @@ async def run_cloudflare_image(prompt: str, image_base64: str = "", mime_type: s
     if image_base64:
         reference = prepare_reference_image(image_base64, mime_type)
         files.append(("input_image_0", ("reference.jpg", reference, "image/jpeg")))
-    url = CLOUDFLARE_IMAGE_URL.format(CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_IMAGE_MODEL)
+    selected_model = CLOUDFLARE_IMAGE_QUALITY_MODEL if quality == "high" else CLOUDFLARE_IMAGE_MODEL
+    url = CLOUDFLARE_IMAGE_URL.format(CLOUDFLARE_ACCOUNT_ID, selected_model)
     headers = {"Authorization": f"Bearer {CLOUDFLARE_API_TOKEN}"}
     try:
         async with httpx.AsyncClient(timeout=240.0) as client:
@@ -95,7 +100,7 @@ async def run_cloudflare_image(prompt: str, image_base64: str = "", mime_type: s
             if not image_bytes or not response_type.startswith("image/"):
                 raise HTTPException(status_code=502, detail="استجابة نموذج الصور ليست صورة صالحة.")
             encoded = base64.b64encode(image_bytes).decode("ascii")
-            return {"images": [{"mime_type": response_type, "image_base64": encoded}], "model": CLOUDFLARE_IMAGE_MODEL, "provider": "Cloudflare Workers AI", "width": width, "height": height}
+            return {"images": [{"mime_type": response_type, "image_base64": encoded}], "model": selected_model, "provider": "Cloudflare Workers AI", "width": width, "height": height}
     except httpx.HTTPStatusError as exc:
         if exc.response.status_code == 429:
             raise HTTPException(status_code=429, detail="وصل سفير AI إلى الحصة اليومية المجانية لنموذج الصور في Cloudflare. انتظر تجدد الحصة أو راجع لوحة الاستخدام.")
@@ -106,9 +111,9 @@ async def run_cloudflare_image(prompt: str, image_base64: str = "", mime_type: s
         raise HTTPException(status_code=502, detail="تعذر الاتصال بخدمة توليد الصور في Cloudflare. حاول لاحقاً.")
 
 
-async def run_image_interaction(prompt: str, image_base64: str = "", mime_type: str = "", size: str = "2K", aspect_ratio: str = "1:1"):
+async def run_image_interaction(prompt: str, image_base64: str = "", mime_type: str = "", size: str = "2K", aspect_ratio: str = "1:1", quality: str = "fast"):
     if CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN:
-        return await run_cloudflare_image(prompt, image_base64, mime_type, size, aspect_ratio)
+        return await run_cloudflare_image(prompt, image_base64, mime_type, size, aspect_ratio, quality)
     require_image_key()
     if size not in ("1K", "2K", "4K"):
         raise HTTPException(status_code=400, detail="Image size must be 1K, 2K or 4K.")
@@ -155,8 +160,16 @@ async def run_image_interaction(prompt: str, image_base64: str = "", mime_type: 
 
 @router.post("/v1/generate-image")
 async def generate_image(body: ImageGenerationRequest):
-    return await run_image_interaction(body.prompt, size=body.size, aspect_ratio=body.aspect_ratio)
+    if body.quality not in ("fast", "high"):
+        raise HTTPException(status_code=400, detail="quality must be fast or high.")
+    results = []
+    for _ in range(body.count):
+        result = await run_image_interaction(body.prompt, size=body.size, aspect_ratio=body.aspect_ratio, quality=body.quality)
+        results.extend(result.get("images", []))
+    return {"images": results, "count": len(results), "quality": body.quality}
 
 @router.post("/v1/edit-image")
 async def edit_image(body: ImageEditRequest):
-    return await run_image_interaction(body.prompt, body.image_base64, body.mime_type, "2K", "1:1")
+    if body.quality not in ("fast", "high"):
+        raise HTTPException(status_code=400, detail="quality must be fast or high.")
+    return await run_image_interaction(body.prompt, body.image_base64, body.mime_type, "2K", "1:1", body.quality)
