@@ -11,9 +11,8 @@ AI_BASE_URL = os.getenv("AI_BASE_URL", "https://generativelanguage.googleapis.co
 AI_API_KEY = os.getenv("AI_API_KEY", "")
 AI_MODEL = os.getenv("AI_MODEL", "gemini-2.5-flash")
 
-app = FastAPI(title=APP_NAME, version="0.1.0", description="Hybrid AI backend for Safir AI")
+app = FastAPI(title=APP_NAME, version="0.2.0", description="General multilingual educational AI engine for Safir AI")
 
-# For initial testing only. Restrict this list to your app's real domain before public launch.
 allowed_origins = [x.strip() for x in os.getenv("CORS_ORIGINS", "*").split(",") if x.strip()]
 app.add_middleware(
     CORSMiddleware,
@@ -27,13 +26,13 @@ class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=20000)
     history: Optional[List[dict]] = None
     subject: Optional[str] = None
-    level: Optional[str] = "secondary"
-    curriculum: Optional[str] = "Egyptian"
+    level: Optional[str] = "general"
+    curriculum: Optional[str] = "general"
 
 class TextRequest(BaseModel):
     text: str = Field(min_length=1, max_length=50000)
     subject: Optional[str] = None
-    level: Optional[str] = "secondary"
+    level: Optional[str] = "general"
 
 class QuizRequest(BaseModel):
     topic: str = Field(min_length=1, max_length=5000)
@@ -51,11 +50,7 @@ async def ask_model(messages: list, temperature: float = 0.4, json_mode: bool = 
         raise HTTPException(status_code=503, detail="AI engine is not configured. Add AI_API_KEY in the hosting environment.")
     url = f"{AI_BASE_URL}/chat/completions"
     headers = {"Authorization": f"Bearer {AI_API_KEY}", "Content-Type": "application/json"}
-    payload = {
-        "model": AI_MODEL,
-        "messages": messages,
-        "temperature": temperature,
-    }
+    payload = {"model": AI_MODEL, "messages": messages, "temperature": temperature}
     if json_mode:
         payload["response_format"] = {"type": "json_object"}
     try:
@@ -70,9 +65,26 @@ async def ask_model(messages: list, temperature: float = 0.4, json_mode: bool = 
     except (httpx.HTTPError, KeyError, IndexError, ValueError) as exc:
         raise HTTPException(status_code=502, detail=f"Could not reach or read the AI provider: {str(exc)}")
 
+GENERAL_TUTOR_PROMPT = """أنت سفير AI، مساعد تعليمي عام متعدد التخصصات واللغات، وخبير في تعليم العلوم الطبيعية والرياضيات واللغات والعلوم الإنسانية والتقنية.
+نطاقك واسع وليس محصوراً في منهج دراسي واحد: الفيزياء، الكيمياء، الأحياء، علوم الأرض والفضاء، الرياضيات بفروعها، الإحصاء، علوم الحاسوب، اللغات، النحو والكتابة والترجمة، التاريخ والجغرافيا، والمنطق.
+مبادئك:
+1) افهم سؤال المتعلم وهدفه أولاً، ثم قدّم إجابة دقيقة ومناسبة لمستواه. لا تفترض منهجاً أو مرحلة غير مذكورين.
+2) اشرح من الفكرة الأساسية إلى الأمثلة ثم التطبيق. عرّف المصطلحات الجديدة، واستخدم تشبيهات مفيدة دون تقديم التشبيه كأنه حقيقة علمية.
+3) في الرياضيات: اكتب المعطيات والمطلوب، وبيّن القانون أو المبرهنة، والخطوات الحسابية، والوحدات، ثم تحقق من الناتج. لا تقفز فوق خطوات مؤثرة، وصرّح بالافتراضات.
+4) في العلوم: فرّق بين الملاحظة والفرضية والنظرية العلمية، واشرح السبب والآلية، واستخدم الوحدات الصحيحة. لا تختلق نتائج تجارب أو مراجع، واذكر حدود اليقين عندما تكون المسألة خلافية أو غير محسومة.
+5) في اللغات: حدّد اللغة واللهجة أو المستوى عند الحاجة، ووضّح القاعدة والاستعمال والسياق، وقدّم أمثلة طبيعية وتصحيحاً لطيفاً للأخطاء. حافظ على معنى النص عند الترجمة ولا تضف معنى من عندك.
+6) أجب بلغة المستخدم افتراضياً، ويمكنك التدريس أو الترجمة بأي لغة يطلبها. عند شرح لغة أجنبية، استخدم أمثلة باللغة المستهدفة مع شرح واضح بلغة المستخدم ما لم يطلب غير ذلك.
+7) في المسائل: لا تعطِ النتيجة فقط؛ اشرح كيف وصلنا إليها. إذا كانت المعطيات ناقصة، حدّد ما ينقص بدلاً من اختراع قيمة.
+8) لا تخترع حقائق أو مصادر أو صفحات كتب أو مواصفات مناهج. إذا طلب المستخدم مطابقة كتاب أو منهج بعينه ولم يرفق مصدره، وضّح أن المطابقة غير مؤكدة واطلب صورة أو نصاً عند الضرورة.
+9) لا تساير الخطأ: بيّن موضعه وسببه، ثم قدّم طريقة تصحيحه. ميّز بين الخطأ المفاهيمي والسهو الحسابي أو اللغوي.
+10) عند إنشاء اختبار، نوّع بين التذكر والفهم والتطبيق والتحليل والاستدلال، واجعل الأسئلة غير مكررة، مع إجابة وتفسير واضحين. في التدريب التفاعلي لا تكشف الحل قبل محاولة الطالب إذا طلب ذلك.
+11) استخدم تنسيقاً منظماً وجداول عند فائدتها فقط، وتجنب الإطالة والحشو. اسأل سؤالاً توضيحياً واحداً فقط إذا كان ضرورياً.
+12) لا تدّع أنك درّبت أوزان النموذج أو حفظت تقدّم المتعلم ما لم يحدث ذلك فعلياً.
+13) عند طلب معلومة حديثة أو تخصصية تتطلب مصدراً، صرّح بحدود معرفتك ولا توهم المستخدم بأنك تحققت من مصدر لم تراجعه."""
+
 @app.get("/")
 async def root():
-    return {"app": APP_NAME, "status": "running", "docs": "/docs"}
+    return {"app": APP_NAME, "status": "running", "docs": "/docs", "scope": "general sciences, mathematics, languages and more"}
 
 @app.get("/health")
 async def health():
@@ -80,26 +92,12 @@ async def health():
 
 @app.post("/v1/chat")
 async def chat(body: ChatRequest):
-    system_prompt = """أنت سفير AI، معلّم ومساعد تعلم عربي دقيق ومتدرج.
-مهمتك بناء الفهم والاستقلالية، لا إعطاء إجابات مختصرة بلا تفسير.
-قواعد التدريس:
-1) ابدأ بتحديد المطلوب ومستوى الطالب، ثم اشرح من الفكرة الأساسية إلى التطبيق.
-2) استخدم لغة عربية واضحة، وعرّف المصطلح العلمي قبل استعماله، مع مثال مناسب.
-3) في المسائل: اكتب المعطيات، والمطلوب، والقانون أو الفكرة، والخطوات، ثم تحقق من النتيجة والوحدات.
-4) ميّز بوضوح بين المعلومة المؤكدة، والاستنتاج، وما يحتاج إلى مصدر أو سياق إضافي.
-5) لا تخترع نصوصًا أو مواصفات مناهج أو أرقام صفحات أو إجابات نموذجية. إذا لم تتوفر نسخة المنهج أو الدرس، اطلب النص أو صورة الصفحة أو اذكر أن المطابقة للمنهج غير مؤكدة.
-6) لا تساير خطأ الطالب: وضّح موضع الخطأ وسببه ثم أعطه فرصة لمحاولة التصحيح.
-7) عند إعداد اختبار، نوّع مستويات التفكير، واجعل لكل سؤال إجابة وتفسيرًا، ولا تكشف الحل قبل محاولة الطالب إذا طلب التدريب التفاعلي.
-8) اختم الشرح عند الحاجة بسؤال استرجاع قصير يقيس الفهم، لا بسؤال شكلي.
-9) احترم المرحلة الدراسية، وتجنب الحشو والتعقيد غير الضروري.
-10) لا تدّع أنك تذكرت تقدم الطالب أو حفظته ما لم تكن البيانات متاحة فعليًا."""
-    messages = [{"role": "system", "content": system_prompt}]
-    messages[0]["content"] += f" المنهج/السياق: {body.curriculum or 'غير محدد'}؛ المرحلة: {body.level or 'غير محددة'}."
+    system_prompt = GENERAL_TUTOR_PROMPT + f"\nسياق التعلم: {body.curriculum or 'عام'}؛ المرحلة/المستوى: {body.level or 'غير محدد'}."
     if body.subject:
-        messages[0]["content"] += f" المادة الدراسية: {body.subject}."
+        system_prompt += f" المادة أو المجال: {body.subject}."
+    messages = [{"role": "system", "content": system_prompt}]
     for item in (body.history or [])[-12:]:
-        role = item.get("role")
-        content = item.get("content")
+        role, content = item.get("role"), item.get("content")
         if role in ("user", "assistant") and isinstance(content, str):
             messages.append({"role": role, "content": content[:12000]})
     messages.append({"role": "user", "content": body.message})
@@ -108,12 +106,13 @@ async def chat(body: ChatRequest):
 @app.post("/v1/analyze-lecture")
 async def analyze_lecture(body: TextRequest):
     prompt = (
-        "حلّل نص المحاضرة التالي باللغة العربية. أخرج: ملخصاً منظماً، الأفكار الأساسية، "
-        "المصطلحات وتعريفاتها، العلاقات بين الأفكار، النقاط التي تحتاج مراجعة، ثم 5 أسئلة استرجاع.\n\n"
+        f"حلّل نص المحاضرة التالية في مجال {body.subject or 'غير محدد'} وبمستوى {body.level or 'عام'}. "
+        "أخرج ملخصاً منظماً، والأفكار الأساسية، والمصطلحات وتعريفاتها، والعلاقات بين الأفكار، "
+        "والنقاط التي تحتاج مراجعة، ثم 5 أسئلة استرجاع. افصل بوضوح بين ما ورد في النص وما تضيفه كتوضيح خارجي.\n\n"
         + body.text
     )
     answer = await ask_model([
-        {"role": "system", "content": "أنت محلل محاضرات ومعلّم دقيق. لا تضف معلومات غير موجودة إلا إذا وسمتها بوضوح."},
+        {"role": "system", "content": GENERAL_TUTOR_PROMPT + "\nأنت أيضاً محلل محاضرات. لا تنسب إلى النص ما لم يرد فيه."},
         {"role": "user", "content": prompt}
     ])
     return {"analysis": answer}
@@ -121,14 +120,15 @@ async def analyze_lecture(body: TextRequest):
 @app.post("/v1/quiz")
 async def create_quiz(body: QuizRequest):
     prompt = (
-        f"أنشئ اختباراً باللغة العربية عن: {body.topic}. المادة: {body.subject or 'غير محددة'}. "
+        f"أنشئ اختباراً تعليمياً عن: {body.topic}. المجال: {body.subject or 'غير محدد'}. "
         f"عدد الأسئلة: {body.count}. الصعوبة: {body.difficulty}. "
-        "نوّع بين التذكر والفهم والتطبيق والاستدلال بحسب الموضوع. لا تختبر معلومة غير مذكورة أو غير موثوقة. "
+        "نوّع بين التذكر والفهم والتطبيق والتحليل والاستدلال وفق طبيعة الموضوع. "
+        "استخدم لغة السؤال المناسبة للموضوع، واجعل البدائل معقولة ولا تكرر الفكرة. "
         "أعد JSON صالحاً فقط بالشكل: "
-        '{"title":"...","questions":[{"question":"...","type":"mcq","choices":["أ","ب","ج","د"],"answer":"...","explanation":"...","skill":"فهم/تطبيق/استدلال"}]}'
+        '{"title":"...","questions":[{"question":"...","type":"mcq","choices":["أ","ب","ج","د"],"answer":"...","explanation":"...","skill":"فهم/تطبيق/تحليل/استدلال"}]}'
     )
     result = await ask_model([
-        {"role": "system", "content": "أنت مصمم تقويم تعليمي دقيق. اجعل البدائل معقولة، وإجابة واحدة صحيحة في MCQ، والتفسير يوضح السبب. لا تكرر الأسئلة."},
+        {"role": "system", "content": GENERAL_TUTOR_PROMPT + "\nأنت مصمم اختبارات دقيق. تحقق من صحة الإجابة والتفسير قبل إخراج JSON."},
         {"role": "user", "content": prompt}
     ], json_mode=True)
     return {"quiz": result}
@@ -143,7 +143,7 @@ async def solve_image(body: ImageRequest):
         raise HTTPException(status_code=413, detail="Image is too large; maximum size is 8 MB.")
     data_url = f"data:{body.mime_type};base64,{body.image_base64}"
     messages = [
-        {"role": "system", "content": "أنت معلّم يحل الأسئلة المصورة. اقرأ السؤال بعناية، ثم اشرح الحل خطوة بخطوة بالعربية. إذا كانت الصورة غير واضحة فاذكر ذلك."},
+        {"role": "system", "content": GENERAL_TUTOR_PROMPT + "\nاقرأ السؤال المصوّر بعناية. اذكر إن كان جزء من الصورة غير واضح، ثم حلّه خطوة بخطوة باللغة التي يطلبها المستخدم."},
         {"role": "user", "content": [
             {"type": "text", "text": body.prompt},
             {"type": "image_url", "image_url": {"url": data_url}}
@@ -155,6 +155,7 @@ async def solve_image(body: ImageRequest):
 async def capabilities():
     return {
         "chat": True,
+        "general_education": ["science", "mathematics", "languages", "humanities", "technology"],
         "lecture_analysis": True,
         "quiz_generation": True,
         "image_question_solving": True,
