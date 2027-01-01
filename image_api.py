@@ -65,11 +65,15 @@ async def run_cloudflare_image(prompt: str, image_base64: str = "", mime_type: s
     if not CLOUDFLARE_ACCOUNT_ID or not CLOUDFLARE_API_TOKEN:
         raise HTTPException(status_code=503, detail="لم يتم ربط حساب Cloudflare بعد. أضف CLOUDFLARE_ACCOUNT_ID وCLOUDFLARE_API_TOKEN إلى أسرار الخادم.")
     width, height = cloudflare_dimensions(size, aspect_ratio)
-    data = {"prompt": prompt, "width": str(width), "height": str(height)}
-    files = None
+    # This model requires multipart/form-data even for text-only generation.
+    files = [
+        ("prompt", (None, prompt)),
+        ("width", (None, str(width))),
+        ("height", (None, str(height))),
+    ]
     if image_base64:
         reference = prepare_reference_image(image_base64, mime_type)
-        files = {"input_image_0": ("reference.jpg", reference, "image/jpeg")}
+        files.append(("input_image_0", ("reference.jpg", reference, "image/jpeg")))
     url = CLOUDFLARE_IMAGE_URL.format(CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_IMAGE_MODEL)
     headers = {"Authorization": f"Bearer {CLOUDFLARE_API_TOKEN}"}
     try:
@@ -78,6 +82,8 @@ async def run_cloudflare_image(prompt: str, image_base64: str = "", mime_type: s
             response.raise_for_status()
             image_bytes = response.content
             response_type = response.headers.get("content-type", "image/png").split(";")[0]
+            if response_type == "application/octet-stream":
+                response_type = "image/png"
             if response_type == "application/json":
                 payload = response.json()
                 result = payload.get("result", {})
