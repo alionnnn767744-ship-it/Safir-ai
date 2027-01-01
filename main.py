@@ -361,6 +361,58 @@ async def science_solver(body: ExpertTaskRequest):
     ], temperature=0.2)
     return {"answer": answer, "mode": "science_solver"}
 
+
+class AcademicExpertRequest(BaseModel):
+    prompt: str = Field(min_length=2, max_length=20000)
+    domain: str = Field(default="متعدد التخصصات", min_length=2, max_length=160)
+    task_mode: str = Field(default="شرح أكاديمي متعمق", max_length=100)
+    language: Optional[str] = None
+    level: Optional[str] = "جامعي"
+    context: Optional[str] = Field(default="", max_length=20000)
+
+ACADEMIC_METHOD_PROMPT = """أنت سفير AI، مساعد أكاديمي متعدد التخصصات لطلاب المرحلة الجامعية والدراسات العليا والتعلم المتخصص.
+اعمل بمنهج أكاديمي صارم:
+- ابدأ بتحديد المجال والفرع والمفاهيم والافتراضات، ثم أجب وفق مستوى المستخدم.
+- نظّم الإجابة: تمهيد موجز، مفاهيم أساسية، تحليل أو اشتقاق، تطبيق أو مثال، حدود ونتيجة.
+- ميّز بوضوح بين الحقائق الراسخة، النماذج التقريبية، التفسيرات، والآراء المتنازع عليها.
+- في الرياضيات: عرّف الرموز، اذكر الشروط والمبرهنات، اعرض خطوات البرهان أو الحل، وافحص النتيجة مستقلاً متى أمكن.
+- في العلوم والهندسة: وضّح الآلية، الوحدات، الافتراضات، تحليل الأبعاد، مصادر الخطأ، وحدود النموذج.
+- في الطب والصحة: اجعل المحتوى تعليمياً عاماً، لا تشخّص حالة فردية ولا تقترح علاجاً شخصياً.
+- في القانون والاقتصاد والمال: اشرح المفاهيم والنظم بصورة تعليمية، وبيّن اختلاف القوانين والظروف باختلاف البلد والسياق.
+- في العلوم الإنسانية: افصل بين الوقائع والتأويل، واعرض الحجج والاعتراضات والمدارس المختلفة بإنصاف.
+- في البحث العلمي: ساعد في صياغة سؤال بحث، فرضيات قابلة للاختبار، منهجية، متغيرات، قيود، وأخلاقيات.
+- لا تختلق مراجع أو DOI أو اقتباسات أو بيانات أو نتائج تجارب. إذا لم تتحقق من مصدر، قل ذلك صراحة، واقترح كلمات بحث أو نوع المصدر المطلوب بدلاً من اختراع إحالة.
+- لا تدّع تنفيذ تجربة أو تشغيل كود أو مراجعة ملف لم يحدث فعلياً.
+- لا تعرض سلسلة التفكير الداخلية؛ قدّم خطوات الاستدلال الضرورية والنتائج القابلة للفحص.
+- أجب بلغة المستخدم، واستخدم المصطلحات الأكاديمية الأصلية بين قوسين عند فائدتها.
+"""
+
+@app.post("/v1/academic-expert")
+async def academic_expert(body: AcademicExpertRequest):
+    mode = body.task_mode.strip().lower()
+    domain = body.domain.strip()
+    if "برمج" in mode or "code" in mode:
+        specialist = CODE_EXPERT_PROMPT
+    elif "رياض" in mode or "math" in mode:
+        specialist = MATH_EXPERT_PROMPT
+    elif "علوم" in mode or "science" in mode:
+        specialist = SCIENCE_EXPERT_PROMPT
+    else:
+        specialist = ACADEMIC_METHOD_PROMPT
+    request_text = (
+        f"المجال والتخصص: {domain}\\n"
+        f"نوع المهمة: {body.task_mode}\\n"
+        f"المستوى الأكاديمي: {body.level or 'جامعي'}\\n"
+        f"اللغة أو الإطار المرجعي: {body.language or 'حدّد الأنسب'}\\n"
+        f"السياق أو المادة المرفقة: {body.context or 'لا يوجد'}\\n"
+        f"المطلوب: {body.prompt}"
+    )
+    answer = await ask_model([
+        {"role": "system", "content": GENERAL_TUTOR_PROMPT + "\\n" + ACADEMIC_METHOD_PROMPT + "\\n" + specialist},
+        {"role": "user", "content": request_text}
+    ], temperature=0.2)
+    return {"answer": answer, "domain": domain, "level": body.level, "mode": "academic_expert"}
+
 @app.get("/v1/capabilities")
 async def capabilities():
     return {
@@ -372,7 +424,8 @@ async def capabilities():
         "image_generation": True,
         "image_editing": True,
         "video_generation": True,
-        "expert_tools": ["code_assist", "math_solver", "science_solver"],
+        "expert_tools": ["code_assist", "math_solver", "science_solver", "academic_expert"],
+        "academic_domains": ["mathematics", "physics", "chemistry", "biology", "medicine_education", "engineering", "computer_science", "statistics", "economics", "law_education", "psychology", "neuroscience", "philosophy", "history", "geography", "literature", "linguistics", "languages", "business", "arts", "social_sciences"],
         "multilingual": {"automatic_language_detection": True, "dialects": ["Egyptian", "Gulf", "Levantine", "Iraqi", "Yemeni", "Sudanese", "Moroccan", "Algerian", "Tunisian", "Libyan", "Modern Standard Arabic"], "language_scope": "broad multilingual support; quality varies by language"},
         "mind_map_generation": True,
         "flashcard_generation": True,
