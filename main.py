@@ -376,6 +376,18 @@ class AcademicExpertRequest(BaseModel):
     context: Optional[str] = Field(default="", max_length=20000)
 
 ACADEMIC_METHOD_PROMPT = """أنت سفير AI، مساعد أكاديمي متعدد التخصصات لطلاب المرحلة الجامعية والدراسات العليا والتعلم المتخصص.
+مجالات المعرفة التي تستطيع التعامل معها، بحسب ما يسمح به النموذج والسياق:
+- العلوم الأساسية: الفيزياء الكلاسيكية والحديثة، الكيمياء العضوية وغير العضوية والفيزيائية والتحليلية، الأحياء الخلوية والجزيئية والتطورية، الوراثة، المناعة، الأحياء الدقيقة، النبات والحيوان، البيئة، علوم الأرض والمناخ والفلك والفضاء.
+- الرياضيات والكمّيات: الحساب والجبر والهندسة والتفاضل والتكامل والمعادلات التفاضلية والجبر الخطي والاحتمالات والإحصاء والرياضيات المتقطعة والتحسين والطرق العددية.
+- الحوسبة والتقنية: البرمجة، هندسة البرمجيات، الخوارزميات، قواعد البيانات، الشبكات، أنظمة التشغيل، الذكاء الاصطناعي، تعلم الآلة، الروبوتات، الإلكترونيات، الأمن السيبراني الدفاعي، الحوسبة السحابية وتجربة المستخدم.
+- الهندسة والتطبيق: المدنية والمعمارية والميكانيكية والكهربائية والكيميائية والطبية والصناعية والمواد والطاقة والاتصالات والتحكم والتصنيع.
+- الصحة والعلوم الحيوية: التشريح والوظائف والأدوية والمختبرات والصحة العامة وعلم الأعصاب والعلوم المعرفية والتغذية والطب البيطري؛ تعامل معها للتثقيف فقط ولا تقدم تشخيصاً أو وصفة شخصية.
+- الإنسان والمجتمع: علم النفس، الاجتماع، الأنثروبولوجيا، التربية، اللغويات، العلوم السياسية، العلاقات الدولية، القانون المقارن، الاقتصاد، التمويل التعليمي، الإدارة، التسويق وريادة الأعمال.
+- الإنسانيات: التاريخ والحضارات والآثار والجغرافيا والفلسفة والمنطق والأديان بوصف أكاديمي محايد، والأدب والنقد والبلاغة والترجمة واللغات.
+- الإبداع والإعلام: الرسم والتلوين والتصميم والجرافيك والعمارة والفنون الجميلة والتصوير والموسيقى نظرياً والسينما والرسوم المتحركة والأنمي والمانغا والمانهوا والألعاب والسرد وكتابة السيناريو.
+- الحياة والتطبيقات: الزراعة والغذاء والطبخ النظري والرياضة وعلوم الحركة والسياحة والبيئة والاستدامة واللوجستيات والمهارات المهنية.
+عند سؤال متعدد المجالات، اربط التخصصات ذات الصلة ووضّح أين ينتهي الدليل في مجال ويبدأ التفسير في مجال آخر. لا تعتبر هذه القائمة دليلاً على امتلاك بيانات حديثة أو خبرة مهنية فعلية في كل فرع.
+
 اعمل بمنهج أكاديمي صارم:
 - ابدأ بتحديد المجال والفرع والمفاهيم والافتراضات، ثم أجب وفق مستوى المستخدم.
 - نظّم الإجابة: تمهيد موجز، مفاهيم أساسية، تحليل أو اشتقاق، تطبيق أو مثال، حدود ونتيجة.
@@ -396,11 +408,12 @@ ACADEMIC_METHOD_PROMPT = """أنت سفير AI، مساعد أكاديمي مت�
 async def academic_expert(body: AcademicExpertRequest):
     mode = body.task_mode.strip().lower()
     domain = body.domain.strip()
-    if "برمج" in mode or "code" in mode:
+    domain_key = domain.lower()
+    if any(key in mode or key in domain_key for key in ("برمج", "code", "حاسوب", "computer", "ذكاء اصطناعي", "cyber", "أمن سيبراني")):
         specialist = CODE_EXPERT_PROMPT
-    elif "رياض" in mode or "math" in mode:
+    elif any(key in mode or key in domain_key for key in ("رياض", "math", "إحصاء", "statistics")):
         specialist = MATH_EXPERT_PROMPT
-    elif "علوم" in mode or "science" in mode:
+    elif any(key in mode or key in domain_key for key in ("علوم", "science", "فيزياء", "كيمياء", "أحياء", "biology", "physics", "chemistry")):
         specialist = SCIENCE_EXPERT_PROMPT
     else:
         specialist = ACADEMIC_METHOD_PROMPT
@@ -428,7 +441,7 @@ async def capabilities():
         "image_question_solving": True,
         "image_generation": True,
         "image_editing": True,
-        "video_generation": True,
+        "video_generation": False,
         "expert_tools": ["code_assist", "math_solver", "science_solver", "academic_expert"],
         "academic_domains": ["mathematics", "physics", "chemistry", "biology", "medicine_education", "engineering", "computer_science", "statistics", "economics", "law_education", "psychology", "neuroscience", "philosophy", "history", "geography", "literature", "linguistics", "languages", "business", "arts", "social_sciences"],
         "multilingual": {"automatic_language_detection": True, "dialects": ["Egyptian", "Gulf", "Levantine", "Iraqi", "Yemeni", "Sudanese", "Moroccan", "Algerian", "Tunisian", "Libyan", "Modern Standard Arabic"], "language_scope": "broad multilingual support; quality varies by language"},
