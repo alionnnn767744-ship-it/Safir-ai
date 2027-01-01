@@ -381,3 +381,7 @@ async def capabilities():
 
 from image_api import router as image_router
 app.include_router(image_router)
+
+
+from video_api import router as video_router
+app.include_router(video_router)
