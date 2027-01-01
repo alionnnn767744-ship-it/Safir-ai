@@ -400,15 +400,15 @@ async def academic_expert(body: AcademicExpertRequest):
     else:
         specialist = ACADEMIC_METHOD_PROMPT
     request_text = (
-        f"المجال والتخصص: {domain}\\n"
-        f"نوع المهمة: {body.task_mode}\\n"
-        f"المستوى الأكاديمي: {body.level or 'جامعي'}\\n"
-        f"اللغة أو الإطار المرجعي: {body.language or 'حدّد الأنسب'}\\n"
-        f"السياق أو المادة المرفقة: {body.context or 'لا يوجد'}\\n"
+        f"المجال والتخصص: {domain}\n"
+        f"نوع المهمة: {body.task_mode}\n"
+        f"المستوى الأكاديمي: {body.level or 'جامعي'}\n"
+        f"اللغة أو الإطار المرجعي: {body.language or 'حدّد الأنسب'}\n"
+        f"السياق أو المادة المرفقة: {body.context or 'لا يوجد'}\n"
         f"المطلوب: {body.prompt}"
     )
     answer = await ask_model([
-        {"role": "system", "content": GENERAL_TUTOR_PROMPT + "\\n" + ACADEMIC_METHOD_PROMPT + "\\n" + specialist},
+        {"role": "system", "content": GENERAL_TUTOR_PROMPT + "\n" + ACADEMIC_METHOD_PROMPT + "\n" + specialist},
         {"role": "user", "content": request_text}
     ], temperature=0.2)
     return {"answer": answer, "domain": domain, "level": body.level, "mode": "academic_expert"}
