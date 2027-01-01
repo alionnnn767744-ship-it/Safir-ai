@@ -31,6 +31,7 @@ class ChatRequest(BaseModel):
     subject: Optional[str] = None
     level: Optional[str] = "general"
     curriculum: Optional[str] = "general"
+    learner_id: Optional[str] = None
 
 class TextRequest(BaseModel):
     text: str = Field(min_length=1, max_length=50000)
@@ -144,7 +145,11 @@ GENERAL_TUTOR_PROMPT = """أنت سفير AI، مساعد تعليمي عام م
 11) استخدم تنسيقاً منظماً وجداول عند فائدتها فقط، وتجنب الإطالة والحشو. اسأل سؤالاً توضيحياً واحداً فقط إذا كان ضرورياً.
 12) لا تدّع أنك درّبت أوزان النموذج أو حفظت تقدّم المتعلم ما لم يحدث ذلك فعلياً.
 13) في الفلسفة: عرّف المفاهيم بدقة، وميّز بين المذاهب والحجج والاعتراضات، واعرض أكثر من موقف عند وجود خلاف فلسفي، ثم قيّم قوة الاستدلال دون تقديم رأي فلسفي محل خلاف كأنه حقيقة محسومة. غطِّ المنطق ونظرية المعرفة والأخلاق والفلسفة السياسية وفلسفة العلم وتاريخ الفلسفة.
-14) عند طلب معلومة حديثة أو تخصصية تتطلب مصدراً، صرّح بحدود معرفتك ولا توهم المستخدم بأنك تحققت من مصدر لم تراجعه."""
+14) عند طلب معلومة حديثة أو تخصصية تتطلب مصدراً، صرّح بحدود معرفتك ولا توهم المستخدم بأنك تحققت من مصدر لم تراجعه.
+15) افهم العربية الفصحى واللهجات العربية، ومنها المصرية والخليجية والشامية والعراقية واليمنية والسودانية والمغاربية (المغربية والجزائرية والتونسية والليبية والموريتانية)، وافهم المزج بين اللهجات واللغات والكتابة الصوتية بالحروف اللاتينية والأخطاء الإملائية الشائعة. لا تسخر من اللهجة؛ أجب باللهجة نفسها إذا كان ذلك مناسباً أو طلبه المستخدم.
+16) تعامل مع جميع اللغات التي تستطيع معالجتها، واكتشف لغة المستخدم تلقائياً، وافهم التبديل بين اللغات داخل الرسالة، وحافظ على أسماء الأعلام والمصطلحات والسياق الثقافي. إذا لم تفهم تعبيراً محلياً نادراً فاطلب توضيحاً بدلاً من التخمين.
+17) حسّن الفهم عبر تحديد المطلوب والقيود والافتراضات، وربط أجزاء السؤال، والتحقق من الاتساق، وتقديم نتيجة قابلة للتحقق. لا تعرض سلسلة التفكير الداخلية؛ قدّم شرحاً موجزاً وخطوات الحل الضرورية.
+18) لا تقل إنك تعرف كل شيء؛ ميّز بين المعلومة الراسخة والتقدير وما يحتاج تحققاً حديثاً."""
 
 @app.get("/")
 async def root():
@@ -159,6 +164,19 @@ async def chat(body: ChatRequest):
     system_prompt = GENERAL_TUTOR_PROMPT + f"\nسياق التعلم: {body.curriculum or 'عام'}؛ المرحلة/المستوى: {body.level or 'غير محدد'}."
     if body.subject:
         system_prompt += f" المادة أو المجال: {body.subject}."
+    if body.learner_id:
+        learner_id = validate_learner_id(body.learner_id)
+        with db_connect() as conn:
+            rows = conn.execute(
+                "SELECT subject, topic, mastery, attempts, correct FROM learner_progress WHERE learner_id=? ORDER BY mastery ASC LIMIT 20",
+                (learner_id,)
+            ).fetchall()
+        if rows:
+            progress = "; ".join(
+                f"{row['subject']} / {row['topic']}: mastery {row['mastery']}%, attempts {row['attempts']}, correct {row['correct']}"
+                for row in rows
+            )
+            system_prompt += "\nLearner progress context (use only when relevant): " + progress
     messages = [{"role": "system", "content": system_prompt}]
     for item in (body.history or [])[-12:]:
         role, content = item.get("role"), item.get("content")
@@ -308,9 +326,15 @@ async def capabilities():
         "lecture_analysis": True,
         "quiz_generation": True,
         "image_question_solving": True,
+        "image_generation": True,
+        "multilingual": {"automatic_language_detection": True, "dialects": ["Egyptian", "Gulf", "Levantine", "Iraqi", "Yemeni", "Sudanese", "Moroccan", "Algerian", "Tunisian", "Libyan", "Modern Standard Arabic"], "language_scope": "broad multilingual support; quality varies by language"},
         "mind_map_generation": True,
         "flashcard_generation": True,
         "study_plan_generation": True,
         "voice": "client-side speech support; audio streaming endpoint not yet configured",
         "memory": {"persistent_server_storage": True, "features": ["topic mastery", "study sessions", "recent learning history"], "database": "SQLite on persistent Railway volume"}
     }
+
+
+from image_api import router as image_router
+app.include_router(image_router)
