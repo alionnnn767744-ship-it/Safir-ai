@@ -79,6 +79,8 @@ async def run_cloudflare_image(prompt: str, image_base64: str = "", mime_type: s
         reference = prepare_reference_image(image_base64, mime_type)
         files.append(("input_image_0", ("reference.jpg", reference, "image/jpeg")))
     selected_model = CLOUDFLARE_IMAGE_QUALITY_MODEL if quality == "high" else CLOUDFLARE_IMAGE_MODEL
+    if quality == "high":
+        files.append(("steps", (None, "25")))
     url = CLOUDFLARE_IMAGE_URL.format(CLOUDFLARE_ACCOUNT_ID, selected_model)
     headers = {"Authorization": f"Bearer {CLOUDFLARE_API_TOKEN}"}
     try:
