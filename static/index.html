@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101827"><title>سفير AI</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#121d30;--panel2:#18263d;--line:#293a55;--text:#edf4ff;--muted:#9aabc4;--accent:#70d6c4;--blue:#82aaff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0,#1a3150 0,transparent 35%),var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+header{padding:18px max(16px,calc((100vw - 980px)/2));border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{display:flex;gap:12px;align-items:center}.logo{width:44px;height:44px;border-radius:14px;background:linear-gradient(135deg,#70d6c4,#82aaff);display:grid;place-items:center;color:#081322;font-weight:900;font-size:22px}.brand h1{font-size:19px;margin:0}.brand p{margin:2px 0 0;color:var(--muted);font-size:12px}
+.status{font-size:12px;color:var(--accent);border:1px solid #315c60;padding:6px 10px;border-radius:20px}
+main{max-width:980px;margin:auto;padding:20px 14px 50px}.intro{margin:10px 0 20px}.intro h2{font-size:clamp(23px,5vw,34px);margin:0 0 8px}.intro p{color:var(--muted);margin:0;line-height:1.8}
+.tabs{display:flex;gap:8px;overflow:auto;padding:5px 0 14px}.tab{border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:12px;padding:10px 15px;white-space:nowrap;cursor:pointer}.tab.active{background:#1d3d4b;border-color:#4b9d94;color:#dffff8}
+.panel{background:rgba(18,29,48,.94);border:1px solid var(--line);border-radius:20px;padding:16px;box-shadow:0 14px 45px #0003}.view{display:none}.view.active{display:block}
+.messages{height:min(52vh,520px);overflow:auto;display:flex;flex-direction:column;gap:12px;padding:4px 2px 14px}.msg{max-width:90%;padding:12px 14px;border-radius:15px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere}.msg.user{align-self:flex-start;background:#1d3554}.msg.ai{align-self:flex-end;background:#1b3438;border:1px solid #2c5657}.msg small{display:block;color:var(--muted);font-size:10px;margin-bottom:4px}
+textarea,input,select{width:100%;background:#0c1728;color:var(--text);border:1px solid var(--line);border-radius:13px;padding:13px;font:inherit;outline:none}textarea:focus,input:focus,select:focus{border-color:var(--accent)}textarea{resize:vertical;min-height:95px}
+.composer{display:flex;gap:8px;align-items:flex-end}.composer textarea{min-height:54px;max-height:180px}.btn{background:linear-gradient(135deg,#70d6c4,#82aaff);color:#071421;border:0;border-radius:12px;padding:12px 16px;font-weight:800;cursor:pointer;white-space:nowrap}.btn:disabled{opacity:.5;cursor:wait}.secondary{background:var(--panel2);color:var(--text);border:1px solid var(--line)}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}.row>*{flex:1;min-width:120px}.hint{font-size:12px;color:var(--muted);line-height:1.7}.result{margin-top:14px;line-height:1.8;white-space:pre-wrap}.generated{max-width:100%;border-radius:14px;margin-top:14px;border:1px solid var(--line)}.topic{display:grid;grid-template-columns:1fr auto;gap:8px}.mastery{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}.mastery button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:8px 11px}.progress-item{padding:12px;border-bottom:1px solid var(--line)}.bar{height:7px;background:#26364e;border-radius:9px;margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--accent)}.error{color:#ffb6b6}.empty{color:var(--muted);text-align:center;padding:25px}
+@media(max-width:520px){header{padding:14px}.status{display:none}.panel{padding:12px}.msg{max-width:96%}.composer{align-items:stretch}.composer .btn{padding:10px}}
+</style></head>
+<body>
+<header><div class="brand"><div class="logo">س</div><div><h1>سفير AI</h1><p>مساعدك الذكي للتعلّم والإبداع</p></div></div><div class="status" id="status">يتصل بالمحرك...</div></header>
+<main>
+<section class="intro"><h2>مرحباً بك في سفير</h2><p>اسأل، تعلّم، حلّل، ابتكر الصور، وتابع تقدّمك. اكتب بلغتك أو لهجتك المفضلة.</p></section>
+<nav class="tabs"><button class="tab active" data-view="chat">المحادثة الذكية</button><button class="tab" data-view="image">إنشاء الصور</button><button class="tab" data-view="progress">تقدّمي</button></nav>
+<section class="panel view active" id="chat">
+<div class="messages" id="messages"><div class="empty">ابدأ بسؤال في أي مجال: العلوم، الرياضيات، اللغات، الفلسفة، البرمجة، التاريخ والمزيد.</div></div>
+<div class="composer"><textarea id="prompt" placeholder="اكتب سؤالك هنا..."></textarea><button class="btn" id="send">إرسال</button></div>
+<div class="row"><button class="btn secondary" id="voice">🎙️ تحدث</button><button class="btn secondary" id="speak">🔊 قراءة آخر إجابة</button><select id="subject"><option value="">كل المجالات</option><option>العلوم</option><option>الرياضيات</option><option>اللغات</option><option>الفلسفة</option><option>البرمجة والتقنية</option><option>التاريخ والجغرافيا</option></select></div>
+<p class="hint">يمكنك الكتابة بالفصحى أو العامية أو المزج بين لغات مختلفة. قد تختلف جودة الفهم بحسب اللغة والتعبير المحلي.</p>
+</section>
+<section class="panel view" id="image">
+<h3>حوّل فكرتك إلى صورة</h3><p class="hint">صف الصورة التي تريدها بدقة: الموضوع، الأسلوب الفني، الألوان، الخلفية، والإضاءة.</p>
+<textarea id="imagePrompt" placeholder="مثال: مدينة مستقبلية هادئة عند الغروب، بأسلوب رسوم رقمية سينمائية..."></textarea>
+<div class="row"><select id="imageSize"><option value="1024x1024">مربع 1024 × 1024</option><option value="1536x1024">أفقي</option><option value="1024x1536">رأسي</option></select><button class="btn" id="generate">إنشاء الصورة</button></div>
+<div class="result" id="imageResult"></div>
+</section>
+<section class="panel view" id="progress">
+<h3>ذاكرة التعلّم</h3><p class="hint">سجّل مستوى إتقانك للموضوعات، وسيستخدم سفير هذه البيانات لتخصيص الشرح عند إرسال معرّف المتعلم نفسه.</p>
+<div class="topic"><input id="topicSubject" placeholder="المادة، مثل الفيزياء"><input id="topicName" placeholder="الموضوع، مثل الحركة"></div>
+<div class="mastery"><button data-mastery="25">25%</button><button data-mastery="50">50%</button><button data-mastery="75">75%</button><button data-mastery="100">100%</button></div>
+<div class="result" id="saveResult"></div><div id="progressList" class="result"><div class="empty">جارٍ تحميل تقدّمك...</div></div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const learnerKey="safir_learner_id_v1";
+function getLearnerId(){let id=localStorage.getItem(learnerKey);if(!id){id=crypto.randomUUID();localStorage.setItem(learnerKey,id)}return id}
+const learnerId=getLearnerId();let lastAnswer="";
+document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".tab,.view").forEach(x=>x.classList.remove("active"));b.classList.add("active");$(b.dataset.view).classList.add("active");if(b.dataset.view==="progress")loadProgress()}));
+function addMessage(role,text){const box=$("messages");const empty=box.querySelector(".empty");if(empty)empty.remove();const el=document.createElement("div");el.className="msg "+role;const tag=document.createElement("small");tag.textContent=role==="user"?"أنت":"سفير AI";const body=document.createElement("div");body.textContent=text;el.append(tag,body);box.append(el);box.scrollTop=box.scrollHeight}
+async function send(){const message=$("prompt").value.trim();if(!message)return; $("prompt").value="";addMessage("user",message);$("send").disabled=true;$("send").textContent="يفكر...";try{const r=await fetch("/v1/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message,subject:$("subject").value||null,level:"عام",curriculum:"عام",learner_id:learnerId})});const d=await r.json();if(!r.ok)throw Error(d.detail||"تعذر الاتصال بالمحرك");lastAnswer=d.answer||"لم تصل إجابة";addMessage("ai",lastAnswer)}catch(e){addMessage("ai","حدث خطأ: "+e.message)}finally{$("send").disabled=false;$("send").textContent="إرسال"}}
+$("send").onclick=send;$("prompt").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send()}});
+$("voice").onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){alert("الإملاء الصوتي غير مدعوم في هذا المتصفح.");return}const rec=new SR();rec.lang="ar";rec.interimResults=false;rec.onresult=e=>$("prompt").value=e.results[0][0].transcript;rec.start()};
+$("speak").onclick=()=>{if(!lastAnswer)return;const u=new SpeechSynthesisUtterance(lastAnswer);u.lang="ar";speechSynthesis.speak(u)};
+$("generate").onclick=async()=>{const prompt=$("imagePrompt").value.trim();if(prompt.length<3){$("imageResult").textContent="اكتب وصفاً أطول للصورة.";return}const btn=$("generate");btn.disabled=true;btn.textContent="يجري الإنشاء...";$("imageResult").textContent="قد يستغرق إنشاء الصورة بعض الوقت.";try{const r=await fetch("/v1/generate-image",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt,size:$("imageSize").value,quality:"medium",n:1})});const d=await r.json();if(!r.ok)throw Error(d.detail||"تعذر إنشاء الصورة");$("imageResult").replaceChildren();for(const item of d.images||[]){const img=document.createElement("img");img.className="generated";img.alt="الصورة التي أنشأها سفير";img.src=item.image_base64?"data:"+(item.mime_type||"image/png")+";base64,"+item.image_base64:item.url;$("imageResult").append(img)}}catch(e){$("imageResult").textContent=e.message;$("imageResult").className="result error"}finally{btn.disabled=false;btn.textContent="إنشاء الصورة"}};
+document.querySelectorAll("[data-mastery]").forEach(b=>b.onclick=async()=>{const subject=$("topicSubject").value.trim(),topic=$("topicName").value.trim();if(!subject||!topic){$("saveResult").textContent="أدخل المادة والموضوع أولاً.";return}try{const r=await fetch("/v1/learners/"+learnerId+"/progress",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({subject,topic,mastery:Number(b.dataset.mastery),attempts:0,correct:0,notes:""})});const d=await r.json();if(!r.ok)throw Error(d.detail||"تعذر الحفظ");$("saveResult").textContent="تم حفظ مستوى الإتقان.";loadProgress()}catch(e){$("saveResult").textContent=e.message}});
+async function loadProgress(){try{const r=await fetch("/v1/learners/"+learnerId+"/progress");const d=await r.json();if(!r.ok)throw Error(d.detail||"تعذر تحميل التقدم");const list=$("progressList");list.replaceChildren();if(!d.topics?.length){list.innerHTML='<div class="empty">لم تسجّل موضوعات بعد.</div>';return}d.topics.forEach(x=>{const item=document.createElement("div");item.className="progress-item";const t=document.createElement("strong");t.textContent=x.subject+" — "+x.topic+" ("+x.mastery+"%)";const bar=document.createElement("div");bar.className="bar";const fill=document.createElement("i");fill.style.width=x.mastery+"%";bar.append(fill);item.append(t,bar);list.append(item)})}catch(e){$("progressList").textContent=e.message}}
+fetch("/health").then(r=>r.json()).then(d=>{$("status").textContent=d.ai_configured?"المحرك متصل":"المحرك يحتاج إعداداً"}).catch(()=>$("status").textContent="تعذر الاتصال");
+</script></body></html>
