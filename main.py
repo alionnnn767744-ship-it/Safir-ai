@@ -5,6 +5,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Optional, List
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 import httpx
@@ -153,7 +154,7 @@ GENERAL_TUTOR_PROMPT = """أنت سفير AI، مساعد تعليمي عام م
 
 @app.get("/")
 async def root():
-    return {"app": APP_NAME, "status": "running", "docs": "/docs", "scope": "sciences, mathematics, languages, philosophy, humanities and technology"}
+    return FileResponse("static/index.html")
 
 @app.get("/health")
 async def health():
