@@ -568,6 +568,71 @@ async def academic_expert(body: AcademicExpertRequest):
     ], temperature=0.2)
     return {"answer": answer, "domain": domain, "level": body.level, "mode": "academic_expert"}
 
+
+class SecurityScanRequest(BaseModel):
+    filename: str = Field(default="source.txt", min_length=1, max_length=180)
+    content: str = Field(min_length=1, max_length=50000)
+    language: str = Field(default="auto", max_length=24)
+
+SECURITY_RULES = [
+    ("hardcoded-secret", "high", "احتمال وجود مفتاح أو كلمة مرور مكتوبة مباشرة في الشيفرة", "انقل السر إلى متغير بيئة أو مخزن أسرار، وألغِ أي مفتاح سبق نشره."),
+    ("tls-verification-disabled", "high", "تعطيل التحقق من شهادة TLS", "أعد تفعيل التحقق من الشهادة واستخدم شهادة موثوقة."),
+    ("shell-true", "high", "تشغيل أمر نظام عبر shell=True", "تجنب shell=True، واستخدم قائمة وسائط ثابتة مع تحقق صارم من المدخلات."),
+    ("unsafe-deserialization", "high", "استخدام pickle لتحميل بيانات غير موثوقة", "لا تحمّل pickle من مصادر غير موثوقة؛ استخدم صيغة بيانات آمنة مع تحقق من المخطط."),
+    ("dynamic-evaluation", "medium", "استخدام eval أو Function لتقييم نص ديناميكي", "استبدل التقييم الديناميكي بمنطق صريح أو محلل آمن للمدخلات."),
+    ("debug-enabled", "medium", "تفعيل وضع التصحيح في إعداد قد يصل إلى الإنتاج", "عطّل debug في الإنتاج ولا تعرض تفاصيل الأخطاء للمستخدمين."),
+    ("wildcard-cors", "medium", "السماح بطلبات CORS من جميع النطاقات", "حدد قائمة النطاقات الموثوقة المطلوبة فقط."),
+    ("dangerous-html", "medium", "إدراج HTML ديناميكي عبر innerHTML أو dangerouslySetInnerHTML", "استخدم textContent أو تعقيم HTML بمكتبة موثوقة قبل العرض."),
+    ("sql-string-format", "medium", "احتمال بناء استعلام SQL بدمج النصوص", "استخدم الاستعلامات ذات المعاملات (parameterized queries)."),
+    ("weak-hash", "medium", "استخدام MD5 أو SHA-1 لغرض أمني محتمل", "استخدم خوارزمية حديثة مناسبة للغرض؛ لكلمات المرور استخدم Argon2id أو bcrypt."),
+]
+
+def run_static_security_scan(filename: str, content: str, language: str):
+    findings = []
+    lines = content.splitlines()
+    rules = [
+        ("hardcoded-secret", re.compile(r"(?i)\\b(api[_-]?key|secret|password|passwd|token)\\b\\s*[:=]\\s*['\\\"][^'\\\"]{8,}['\\\"]")),
+        ("tls-verification-disabled", re.compile(r"(?i)\\bverify\\s*=\\s*False\\b|rejectUnauthorized\\s*:\\s*false")),
+        ("shell-true", re.compile(r"(?i)\\bshell\\s*=\\s*True\\b")),
+        ("unsafe-deserialization", re.compile(r"(?i)\\bpickle\\.(loads|load)\\s*\\(")),
+        ("dynamic-evaluation", re.compile(r"\\beval\\s*\\(|new\\s+Function\\s*\\(")),
+        ("debug-enabled", re.compile(r"(?i)\\bdebug\\s*=\\s*True\\b|DEBUG\\s*=\\s*['\\\"]?(true|1|yes)")),
+        ("wildcard-cors", re.compile(r"(?i)allow_origins\\s*=\\s*\\[[^\\]]*['\\\"]\\*['\\\"]|Access-Control-Allow-Origin['\\\"]?\\s*[:,]\\s*['\\\"]\\*")),
+        ("dangerous-html", re.compile(r"\\.innerHTML\\s*=|dangerouslySetInnerHTML")),
+        ("sql-string-format", re.compile(r"(?i)(execute|executemany)\\s*\\(\\s*f['\\\"]|execute\\s*\\([^)]*%s?\\s*%\\s*\\(")),
+        ("weak-hash", re.compile(r"(?i)\\b(md5|sha1)\\s*\\(")),
+    ]
+    for line_no, line in enumerate(lines, 1):
+        for rule_id, pattern in rules:
+            if pattern.search(line):
+                meta = next((r for r in SECURITY_RULES if r[0] == rule_id), None)
+                if meta:
+                    findings.append({"id": rule_id, "severity": meta[1], "title": meta[2], "line": line_no, "evidence": line.strip()[:220], "recommendation": meta[3]})
+    unique = []
+    seen = set()
+    for item in findings:
+        key = (item["id"], item["line"])
+        if key not in seen:
+            seen.add(key)
+            unique.append(item)
+    counts = {level: sum(1 for f in unique if f["severity"] == level) for level in ("high", "medium", "low")}
+    return {
+        "filename": filename,
+        "language": language,
+        "lines_scanned": len(lines),
+        "findings": unique,
+        "summary": {"total": len(unique), **counts},
+        "notice": "فحص ساكن أولي قائم على أنماط معروفة؛ قد تظهر نتائج كاذبة أو لا تُكتشف كل المشكلات. لا يشغّل الملف ولا يختبر هدفاً خارجياً."
+    }
+
+@app.post("/v1/security/scan")
+async def security_scan(body: SecurityScanRequest):
+    return run_static_security_scan(body.filename, body.content, body.language)
+
+@app.get("/v1/security/rules")
+async def security_rules():
+    return {"rules": [{"id": r[0], "severity": r[1], "title": r[2], "recommendation": r[3]} for r in SECURITY_RULES], "mode": "static-analysis-only"}
+
 @app.get("/v1/capabilities")
 async def capabilities():
     return {
@@ -580,6 +645,7 @@ async def capabilities():
         "image_editing": True,
         "video_generation": False,
         "expert_tools": ["code_assist", "math_solver", "science_solver", "academic_expert"],
+        "security_tools": ["static_code_scan", "configuration_review", "severity_report", "remediation_guidance"],
         "academic_domains": ["mathematics", "statistics", "physics", "chemistry", "biology", "genetics", "microbiology", "immunology", "earth_sciences", "climate_science", "astronomy", "space_science", "engineering", "architecture", "robotics", "electronics", "energy", "materials_science", "computer_science", "software_engineering", "artificial_intelligence", "machine_learning", "data_science", "cybersecurity_defensive", "medicine_education", "public_health", "neuroscience", "cognitive_science", "psychology", "economics", "finance_education", "law_education", "political_science", "international_relations", "business", "management", "marketing", "entrepreneurship", "sociology", "anthropology", "education", "history", "archaeology", "geography", "environment", "philosophy", "logic", "religious_studies_academic", "literature", "linguistics", "languages", "translation", "anime", "manga", "manhwa", "storytelling", "screenwriting", "film", "animation", "game_design", "drawing", "painting", "graphic_design", "photography", "sculpture", "music_theory", "agriculture", "food_science", "sports_science", "logistics", "tourism"],
         "multilingual": {"automatic_language_detection": True, "dialects": ["Egyptian", "Gulf", "Levantine", "Iraqi", "Yemeni", "Sudanese", "Moroccan", "Algerian", "Tunisian", "Libyan", "Modern Standard Arabic"], "language_scope": "broad multilingual support; quality varies by language"},
         "mind_map_generation": True,
