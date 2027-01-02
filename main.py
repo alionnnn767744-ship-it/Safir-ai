@@ -591,16 +591,16 @@ def run_static_security_scan(filename: str, content: str, language: str):
     findings = []
     lines = content.splitlines()
     rules = [
-        ("hardcoded-secret", re.compile(r"(?i)\\b(api[_-]?key|secret|password|passwd|token)\\b\\s*[:=]\\s*['\\\"][^'\\\"]{8,}['\\\"]")),
-        ("tls-verification-disabled", re.compile(r"(?i)\\bverify\\s*=\\s*False\\b|rejectUnauthorized\\s*:\\s*false")),
-        ("shell-true", re.compile(r"(?i)\\bshell\\s*=\\s*True\\b")),
-        ("unsafe-deserialization", re.compile(r"(?i)\\bpickle\\.(loads|load)\\s*\\(")),
-        ("dynamic-evaluation", re.compile(r"\\beval\\s*\\(|new\\s+Function\\s*\\(")),
-        ("debug-enabled", re.compile(r"(?i)\\bdebug\\s*=\\s*True\\b|DEBUG\\s*=\\s*['\\\"]?(true|1|yes)")),
-        ("wildcard-cors", re.compile(r"(?i)allow_origins\\s*=\\s*\\[[^\\]]*['\\\"]\\*['\\\"]|Access-Control-Allow-Origin['\\\"]?\\s*[:,]\\s*['\\\"]\\*")),
-        ("dangerous-html", re.compile(r"\\.innerHTML\\s*=|dangerouslySetInnerHTML")),
-        ("sql-string-format", re.compile(r"(?i)(execute|executemany)\\s*\\(\\s*f['\\\"]|execute\\s*\\([^)]*%s?\\s*%\\s*\\(")),
-        ("weak-hash", re.compile(r"(?i)\\b(md5|sha1)\\s*\\(")),
+        ("hardcoded-secret", re.compile(r"(?i)\b(api[_-]?key|secret|password|passwd|token)\b\s*[:=]\s*['\"][^'\"]{8,}['\"]")),
+        ("tls-verification-disabled", re.compile(r"(?i)\bverify\s*=\s*False\b|rejectUnauthorized\s*:\s*false")),
+        ("shell-true", re.compile(r"(?i)\bshell\s*=\s*True\b")),
+        ("unsafe-deserialization", re.compile(r"(?i)\bpickle\.(loads|load)\s*\(")),
+        ("dynamic-evaluation", re.compile(r"\beval\s*\(|new\s+Function\s*\(")),
+        ("debug-enabled", re.compile(r"(?i)\bdebug\s*=\s*True\b|DEBUG\s*=\s*['\"]?(true|1|yes)")),
+        ("wildcard-cors", re.compile(r"(?i)allow_origins\s*=\s*\[[^\]]*['\"]\*['\"]|Access-Control-Allow-Origin['\"]?\s*[:,]\s*['\"]\*")),
+        ("dangerous-html", re.compile(r"\.innerHTML\s*=|dangerouslySetInnerHTML")),
+        ("sql-string-format", re.compile(r"(?i)(execute|executemany)\s*\(\s*f['\"]|execute\s*\([^)]*%s?\s*%\s*\(")),
+        ("weak-hash", re.compile(r"(?i)\b(md5|sha1)\s*\(")),
     ]
     for line_no, line in enumerate(lines, 1):
         for rule_id, pattern in rules:
